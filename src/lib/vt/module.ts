@@ -6,7 +6,7 @@
  * numbers and typed failures and never touch `WebAssembly` directly.
  */
 
-import { err, ok, type Result } from '$lib/prelude';
+import { err, ok, type Result } from '#lib/prelude.ts';
 import {
 	GHOSTTY_SUCCESS,
 	VtCallFailed,

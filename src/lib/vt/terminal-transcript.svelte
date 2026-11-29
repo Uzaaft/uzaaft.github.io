@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Transcript, TranscriptRun } from '$lib/shell/transcript';
+	import type { Transcript, TranscriptRun } from '#lib/shell/transcript.ts';
 	import type { Theme } from './canvas-renderer';
 	import type { CellRun, GridSnapshot, Rgb } from './terminal';
 

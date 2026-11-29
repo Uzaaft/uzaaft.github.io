@@ -6,7 +6,7 @@
  * or pointers, which become invalid when the allocator grows memory.
  */
 
-import { err, ok, type Result } from '$lib/prelude';
+import { err, ok, type Result } from '#lib/prelude.ts';
 import {
 	RushCallFailed,
 	RushModuleIncompatible,

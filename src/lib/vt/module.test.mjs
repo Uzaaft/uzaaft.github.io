@@ -20,6 +20,7 @@ test('the shipped Ghostty module can render styled terminal output', async () =>
 		assert.equal(snapshot._tag, 'ok');
 		assert.equal(snapshot.value.lines[0].runs[0].text, 'hello');
 		assert.equal(snapshot.value.lines[0].runs[0].bold, true);
+		assert.deepEqual(snapshot.value.lines[0].runs[0].fg, { r: 204, g: 102, b: 102 });
 		assert.equal(snapshot.value.lines[1].runs[0].text.trimEnd(), 'world');
 		assert.equal(snapshot.value.lines[1].runs[0].bold, false);
 		assert.equal(snapshot.value.cursor.x, 5);
@@ -30,6 +31,19 @@ test('the shipped Ghostty module can render styled terminal output', async () =>
 		assert.equal(linked[0].text, 'linked');
 		assert.equal(linked[0].uri, 'https://example.com/work');
 		assert.equal(linked[1].uri, null);
+
+		terminal.writeText('\x1b[4;1H\x1b[3mI\x1b[0;7mV\x1b[0;4:2mU\x1b[0;2mF\x1b[0mN');
+		const attributes = terminal.snapshot().value.lines[3].runs.slice(0, 5);
+		assert.deepEqual(
+			attributes.map(({ text, bold, italic, inverse, underline }) =>
+				[text.trimEnd(), bold, italic, inverse, underline]),
+			[
+				['I', false, true, false, false],
+				['V', false, false, true, false],
+				['U', false, false, false, true],
+				['FN', false, false, false, false]
+			]
+		);
 
 		// Direct, chunked KIP must produce real pixels, not just consume APCs.
 		assert.equal(terminal.resize(40, 6, 8, 20)._tag, 'ok');

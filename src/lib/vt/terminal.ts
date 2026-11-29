@@ -14,7 +14,7 @@
  *    are owned for the lifetime of this object rather than scoped per call.
  */
 
-import { err, ok, type Result } from '$lib/prelude';
+import { err, ok, type Result } from '#lib/prelude.ts';
 import { VtModule } from './module';
 import { GHOSTTY_SUCCESS, VtCallFailed } from './result';
 
@@ -176,13 +176,7 @@ export class VtTerminal {
 		private readonly gridRefPtr: number,
 		private readonly gridRefSize: number,
 		private readonly hyperlinkPtr: number,
-		private readonly styleOffsets: {
-			readonly size: number;
-			readonly bold: number;
-			readonly italic: number;
-			readonly inverse: number;
-			readonly underline: number;
-		},
+		private readonly styleFlagsOffset: number,
 		private readonly bufferOffsets: {
 			readonly ptr: number;
 			readonly cap: number;
@@ -193,8 +187,7 @@ export class VtTerminal {
 			readonly value: number;
 			readonly coordinateX: number;
 			readonly coordinateY: number;
-		},
-		private readonly gridRefSizeOffset: number
+		}
 	) {}
 
 	static create(
@@ -216,7 +209,7 @@ export class VtTerminal {
 		// kitty_graphics.h: nonzero storage enables direct RGB/RGBA KIP.
 		const imageCode = vt.withScratch(8, (ptr) => {
 			vt.view().setBigUint64(ptr, 64n * 1024n * 1024n, true);
-			return e.ghostty_terminal_set(terminal, 15, ptr);
+			return e.ghostty_terminal_set(terminal, 16, ptr);
 		});
 		if (imageCode !== GHOSTTY_SUCCESS) {
 			e.ghostty_terminal_free(terminal);
@@ -278,13 +271,7 @@ export class VtTerminal {
 				e.ghostty_wasm_alloc(gridRefSize),
 				gridRefSize,
 				e.ghostty_wasm_alloc(HYPERLINK_CAP),
-				{
-					size: vt.fieldOffset('GhosttyStyle', 'size'),
-					bold: vt.fieldOffset('GhosttyStyle', 'bold'),
-					italic: vt.fieldOffset('GhosttyStyle', 'italic'),
-					inverse: vt.fieldOffset('GhosttyStyle', 'inverse'),
-					underline: vt.fieldOffset('GhosttyStyle', 'underline')
-				},
+				vt.fieldOffset('GhosttyStyle', 'flags'),
 				{
 					ptr: vt.fieldOffset('GhosttyBuffer', 'ptr'),
 					cap: vt.fieldOffset('GhosttyBuffer', 'cap'),
@@ -295,8 +282,7 @@ export class VtTerminal {
 					value: vt.fieldOffset('GhosttyPoint', 'value'),
 					coordinateX: vt.fieldOffset('GhosttyPointCoordinate', 'x'),
 					coordinateY: vt.fieldOffset('GhosttyPointCoordinate', 'y')
-				},
-				vt.fieldOffset('GhosttyGridRef', 'size')
+				}
 			)
 		);
 	}
@@ -388,12 +374,8 @@ export class VtTerminal {
 	}
 
 	private cellStyle(cells: number): Omit<RunStyle, 'fg' | 'bg' | 'uri'> {
-		// GHOSTTY_INIT_SIZED: sized structs carry their own size so the library
-		// can version them; zeroing it makes the call fail.
+		// GhosttyStyle has a fixed layout, with attributes packed into a uint16.
 		this.vt.bytes(this.stylePtr, this.styleSize).fill(0);
-		this.vt
-			.view()
-			.setUint32(this.stylePtr + this.styleOffsets.size, this.styleSize, true);
 
 		const code = this.vt.exports.ghostty_render_state_row_cells_get(
 			cells,
@@ -404,12 +386,12 @@ export class VtTerminal {
 			return { bold: false, italic: false, underline: false, inverse: false };
 		}
 
-		const view = this.vt.view();
+		const flags = this.vt.view().getUint16(this.stylePtr + this.styleFlagsOffset, true);
 		return {
-			bold: view.getUint8(this.stylePtr + this.styleOffsets.bold) !== 0,
-			italic: view.getUint8(this.stylePtr + this.styleOffsets.italic) !== 0,
-			inverse: view.getUint8(this.stylePtr + this.styleOffsets.inverse) !== 0,
-			underline: view.getInt32(this.stylePtr + this.styleOffsets.underline, true) !== 0
+			bold: (flags & (1 << 0)) !== 0,
+			italic: (flags & (1 << 1)) !== 0,
+			inverse: (flags & (1 << 4)) !== 0,
+			underline: (flags & (0x7 << 8)) !== 0
 		};
 	}
 
@@ -467,7 +449,6 @@ export class VtTerminal {
 		);
 
 		this.vt.bytes(this.gridRefPtr, this.gridRefSize).fill(0);
-		view.setUint32(this.gridRefPtr + this.gridRefSizeOffset, this.gridRefSize, true);
 		const refCode = this.vt.exports.ghostty_terminal_grid_ref(
 			this.terminal,
 			this.pointPtr,

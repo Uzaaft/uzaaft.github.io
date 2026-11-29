@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { BEAVER, posts } from '$lib/shell/content';
+	import { asset, resolve } from '$app/paths';
+	import type { AssetPath } from '$app/types';
+	import { BEAVER, posts } from '#lib/shell/content.ts';
 
 	let { post = null }: { post?: (typeof posts)[number] | null } = $props();
 	let menuOpen = $state(false);
@@ -19,7 +20,7 @@
 			return;
 		if (event.key === 'q') {
 			event.preventDefault();
-			void goto(`${base}/`);
+			void goto(resolve('/(terminal)'));
 		} else if (event.key === 'Escape' && menuOpen) {
 			menuOpen = false;
 		} else if (event.key === 'j' || event.key === 'k') {
@@ -42,7 +43,7 @@
 			!(event.target instanceof Element && event.target.closest('a, button'))
 		) {
 			event.preventDefault();
-			void goto(`${base}/blog/${posts[selected].slug}`);
+			void goto(resolve('/(terminal)/blog/[slug]', { slug: posts[selected].slug }));
 		}
 	}
 </script>
@@ -62,11 +63,11 @@
 	<div class="editor-bar">
 		<a
 			class="dashboard-link"
-			href={`${base}/blog`}
+			href={resolve('/(terminal)/blog')}
 			aria-current={!post ? 'page' : undefined}>~/blog</a
 		>
 		<span class="buffer-name">{post ? `${post.slug}.md` : 'dashboard'}</span>
-		<a class="back-link" href={`${base}/`}>← Back to shell</a>
+		<a class="back-link" href={resolve('/(terminal)')}>← Back to shell</a>
 	</div>
 
 	<div class="workspace">
@@ -85,10 +86,10 @@
 				class="file-tree"
 				aria-label="Blog posts"
 			>
-				<a class="directory" href={`${base}/blog`}>← All posts</a>
+				<a class="directory" href={resolve('/(terminal)/blog')}>← All posts</a>
 				{#each posts as item}
 					<a
-						href={`${base}/blog/${item.slug}`}
+						href={resolve('/(terminal)/blog/[slug]', { slug: item.slug })}
 						aria-current={item.slug === post.slug ? 'page' : undefined}
 					>
 						<span class="file-mark" aria-hidden="true">≡</span><span
@@ -126,7 +127,7 @@
 							{#if image}
 								<img
 									class="post-image"
-									src={`${base}${image[2]}`}
+									src={asset(image[2].slice(1) as AssetPath)}
 									alt={image[1]}
 								/>
 							{:else}
@@ -150,7 +151,7 @@
 							<li>
 								<a
 									bind:this={postLinks[i]}
-									href={`${base}/blog/${item.slug}`}
+									href={resolve('/(terminal)/blog/[slug]', { slug: item.slug })}
 									class:selected={selected === i}
 									onfocus={() => (selected = i)}
 								>

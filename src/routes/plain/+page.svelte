@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import { about, BOBR_POST, contactRows, now, projects } from '$lib/shell/content';
+	import { resolve } from '$app/paths';
+	import { about, BOBR_POST, contactRows, now, projects } from '#lib/shell/content.ts';
 </script>
 
 <svelte:head>
@@ -14,7 +14,7 @@
 <a class="skip-link" href="#content">Skip to content</a>
 
 <header>
-	<a href={`${base}/`}>← interactive terminal</a>
+	<a href={resolve('/(terminal)')}>← interactive terminal</a>
 </header>
 
 <main id="content">
@@ -50,7 +50,7 @@
 	<section aria-labelledby="writing-heading">
 		<h2 id="writing-heading">Blog</h2>
 		<article>
-			<h3><a href={`${base}/blog/${BOBR_POST.slug}`}>{BOBR_POST.title}</a></h3>
+			<h3><a href={resolve('/(terminal)/blog/[slug]', { slug: BOBR_POST.slug })}>{BOBR_POST.title}</a></h3>
 			<p class="meta">{BOBR_POST.date} · {BOBR_POST.tags.join(', ')}</p>
 			<p>{BOBR_POST.description}</p>
 		</article>

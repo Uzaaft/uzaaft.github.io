@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { afterNavigate, goto } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { asset, resolve } from '$app/paths';
 	import { onMount, untrack } from 'svelte';
-	import River from '$lib/river/river.svelte';
+	import River from '#lib/river/river.svelte';
 	import {
 		CLEAR,
 		CRLF,
@@ -11,18 +11,18 @@
 		LEAVE_ALTERNATE_SCREEN,
 		SHOW_CURSOR,
 		stripAnsi
-	} from '$lib/shell/ansi';
-	import { bootOutput, complete, RUSH_INIT_SCRIPT } from '$lib/shell/commands';
-	import ghosttyWasmUrl from '$lib/vt/ghostty-vt.wasm?url';
-	import { CHIPS, urls } from '$lib/shell/content';
-	import { parseShellOutput, type ShellUiEffect } from '$lib/shell/effects';
-	import { beginSession, type Session } from '$lib/shell/session';
-	import { parseTranscript, type Transcript } from '$lib/shell/transcript';
-	import { renderTrainFrame, TRAIN_WIDTH } from '$lib/shell/train';
-	import type { CanvasRenderer, Theme } from '$lib/vt/canvas-renderer';
-	import type { GridSnapshot, VtTerminal } from '$lib/vt/terminal';
-	import TerminalTranscript from '$lib/vt/terminal-transcript.svelte';
-	import type { RushShell } from '$lib/rush/module';
+	} from '#lib/shell/ansi.ts';
+	import { bootOutput, complete, RUSH_INIT_SCRIPT } from '#lib/shell/commands.ts';
+	import ghosttyWasmUrl from '#lib/vt/ghostty-vt.wasm?url';
+	import { CHIPS, urls } from '#lib/shell/content.ts';
+	import { parseShellOutput, type ShellUiEffect } from '#lib/shell/effects.ts';
+	import { beginSession, type Session } from '#lib/shell/session.ts';
+	import { parseTranscript, type Transcript } from '#lib/shell/transcript.ts';
+	import { renderTrainFrame, TRAIN_WIDTH } from '#lib/shell/train.ts';
+	import type { CanvasRenderer, Theme } from '#lib/vt/canvas-renderer.ts';
+	import type { GridSnapshot, VtTerminal } from '#lib/vt/terminal.ts';
+	import TerminalTranscript from '#lib/vt/terminal-transcript.svelte';
+	import type { RushShell } from '#lib/rush/module.ts';
 
 	const FONT = {
 		family: "'JetBrains Mono', ui-monospace, monospace",
@@ -195,7 +195,7 @@
 
 	function applyUiEffect(effect: ShellUiEffect): void {
 		if (effect.kind === 'blog') {
-			void goto(`${base}/blog`);
+			void goto(resolve('/(terminal)/blog'));
 			return;
 		}
 		if (effect.kind === 'open') {
@@ -432,10 +432,10 @@
 			{ VtTerminal: Terminal },
 			{ RushModule }
 		] = await Promise.all([
-			import('$lib/vt/canvas-renderer'),
-			import('$lib/vt/module'),
-			import('$lib/vt/terminal'),
-			import('$lib/rush/module'),
+			import('#lib/vt/canvas-renderer.ts'),
+			import('#lib/vt/module.ts'),
+			import('#lib/vt/terminal.ts'),
+			import('#lib/rush/module.ts'),
 			document.fonts
 				.load(`${FONT.sizePx}px ${FONT.family}`)
 				.catch(() => undefined)
@@ -444,7 +444,7 @@
 
 		const [loadedVt, loadedRush] = await Promise.all([
 			VtModule.load(ghosttyWasmUrl),
-			RushModule.load(`${base}/rush.wasm`)
+			RushModule.load(asset('rush.wasm'))
 		]);
 		if (loadedVt._tag === 'err') {
 			failure = loadedVt.error.message;
@@ -666,7 +666,7 @@
 		<nav aria-label="Site links">
 			<a href={urls.github} target="_blank" rel="noopener noreferrer">github</a>
 			<a href={urls.email}>email</a>
-			<a class="plain-link" href={`${base}/plain`}>plain page</a>
+			<a class="plain-link" href={resolve('/plain')}>plain page</a>
 		</nav>
 	</div>
 </div>

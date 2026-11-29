@@ -1,5 +1,5 @@
 <script lang="ts">
-	import BlogReader from '$lib/blog/reader.svelte';
+	import BlogReader from '#lib/blog/reader.svelte';
 
 	let { data } = $props();
 </script>

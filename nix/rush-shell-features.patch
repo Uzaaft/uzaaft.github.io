@@ -92,16 +92,16 @@
 +const build_config = @import("build_config");
 
  const ast = @import("ast.zig");
- const ast_copy = @import("ast_copy.zig");
-@@ -1829,7 +1830,7 @@
+ const builtin = @import("builtin.zig");
+@@ -2048,7 +2049,7 @@
              return evalDeclarationBuiltin(shell, definition.id, command.words[1..]);
          }
          if (definition.id == .cd) return evalCdBuiltin(shell, fields);
 -        if (definition.id == .z) return evalZBuiltin(shell, fields);
 +        if (build_config.shell_history and definition.id == .z) return evalZBuiltin(shell, fields);
-         if (definition.id == .command) {
-             return evalCommandBuiltin(shell, fields, command.assignments, &redirections, &restore_redirections);
-         }
+         if (definition.id == .source) return evalDotBuiltin(shell, fields);
+         if (definition.id == .pwd) return evalPwdBuiltin(shell, fields);
+         if (definition.id == .type) return evalTypeBuiltin(shell, fields);
 @@ -2373,7 +2374,10 @@
                  return evaluated;
              },

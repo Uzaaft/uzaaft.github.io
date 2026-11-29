@@ -15,11 +15,11 @@
     # Rush provides the persistent shell interpreter used by the terminal.
     # Its wasm target captures stdout/stderr and keeps shell state in memory.
     rush = {
-      url = "github:uzaaft/rush";
+      url = "github:rockorager/rush";
       flake = false;
     };
 
-    # Rush requires Zig 0.16; Ghostty requires Zig 0.17.
+    # Rush requires Zig 0.17.1; Ghostty requires Zig 0.17.
     zig = {
       url = "github:mitchellh/zig-overlay";
       inputs = {
@@ -43,37 +43,19 @@
       );
   in {
     packages = eachSystem (pkgs: system: let
-      zigPkg = zig.packages.${system}."0.16.0";
+      zigPkg = zig.packages.${system}."0.17.1";
       ghosttyZig = zig.packages.${system}."0.17.0";
 
-      # zon2nix-generated fetchers for ghostty's build.zig.zon deps, so the
+      # Upstream-generated fetchers for ghostty's build.zig.zon deps, so the
       # zig build runs offline. Upstream now copies packages into real
       # directories, avoiding Zig's lexical path issue with symlink farms.
-      ghosttyDeps = pkgs.callPackage "${ghostty}/build.zig.zon.nix" {
+      ghosttyDeps = pkgs.callPackage "${ghostty}/deps/packages.nix" {
         name = "ghostty-vt-wasm-deps";
         zig_0_17 = ghosttyZig;
       };
 
-      # Fixed-output cache for Rush's build.zig.zon dependencies. The hash is
-      # maintained by Rush's own Nix package; only the Zig package is supplied
-      # here because this flake gets 0.16 from zig-overlay.
-      rushDeps = pkgs.stdenvNoCC.mkDerivation {
-        pname = "rush-wasm-deps";
-        version = "0-unstable-${builtins.substring 0 7 (rush.rev or "dirty")}";
-        src = rush;
-
-        nativeBuildInputs = [zigPkg];
-        dontInstall = true;
-
-        buildPhase = ''
-          mkdir -p "$out/tmp"
-          export ZIG_GLOBAL_CACHE_DIR="$out"
-          zig build --fetch --summary none
-        '';
-
-        outputHash = "sha256-Rpb0dEtm6Yq+5/Mg3RWvVzLH46NC1o/QvZL7jLYS9Vs=";
-        outputHashMode = "nar";
-      };
+      # Use upstream's pinned dependencies for an offline build.
+      rushDeps = pkgs.callPackage "${rush}/nix/zig-deps.nix" {};
     in rec {
       ghostty-vt-wasm = pkgs.stdenv.mkDerivation {
         pname = "ghostty-vt-wasm";
@@ -176,9 +158,8 @@
           runHook preBuild
 
           export ZIG_GLOBAL_CACHE_DIR="$TMPDIR/zig-cache"
-          mkdir -p "$ZIG_GLOBAL_CACHE_DIR"
-          ln -s ${rushDeps}/p "$ZIG_GLOBAL_CACHE_DIR/p"
           zig build \
+            --system "${rushDeps}" \
             -Dtarget=wasm32-freestanding \
             -Doptimize=ReleaseSmall \
             -Dshell-features=-history,-printf-float
@@ -208,7 +189,7 @@
 
         meta = {
           description = "Rush shell built for wasm32-freestanding";
-          homepage = "https://github.com/uzaaft/rush";
+          homepage = "https://github.com/rockorager/rush";
         };
       };
 
@@ -227,7 +208,7 @@
           pkgs.pnpmConfigHook
         ];
 
-        # fetcherVersion 4 is required here, not 3: pkgs.pnpm is pnpm 11 and
+        # fetcherVersion 4 is required here, not 3: pkgs.pnpm is pnpm 12 and
         # the v3 fetcher output is rejected for pnpm >= 11. The hash changes
         # with the fetcher version and with any pnpm major bump (store format),
         # so regenerate it by rebuilding with pkgs.lib.fakeSha256.
@@ -236,7 +217,7 @@
           src = ./.;
           pnpm = pkgs.pnpm;
           fetcherVersion = 4;
-          hash = "sha256-jsQC+IhH4kmI1GfuWcCJHeb+1JHo1ShIZZsA2pYgPGk=";
+          hash = "sha256-4GkxwIKooUcUlqc7hb2Mz2wM8pIrOHW7NqvjV1TGF4Y=";
         };
 
         # The wasm is gitignored (generated, not committed), so it is absent
@@ -261,7 +242,7 @@
     devShells = eachSystem (pkgs: system: {
       default = pkgs.mkShell {
         buildInputs = [
-          zig.packages.${system}."0.16.0"
+          zig.packages.${system}."0.17.1"
           pkgs.nodejs
           pkgs.pnpm
           pkgs.pandoc

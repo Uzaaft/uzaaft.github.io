@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { posts } from '$lib/shell/content';
+import { posts } from '#lib/shell/content.ts';
 import type { EntryGenerator, PageLoad } from './$types';
 
 export const entries: EntryGenerator = () => posts.map(({ slug }) => ({ slug }));
