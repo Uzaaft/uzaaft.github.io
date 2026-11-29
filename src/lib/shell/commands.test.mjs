@@ -22,6 +22,12 @@ test('Rush opens the blog reader while cat remains ordinary terminal output', as
 		assert.equal(initialized._tag, 'ok');
 		assert.equal(initialized.value.status, 0);
 
+		const bobr = shell.evaluate('bobr');
+		assert.equal(bobr._tag, 'ok');
+		assert.equal(bobr.value.status, 0);
+		assert.equal(bobr.value.stdout, 'kurwa\r\n');
+		assert.equal(bobr.value.stderr, '');
+
 		const { stripAnsi } = await server.ssrLoadModule('/src/lib/shell/ansi.ts');
 		const profile = shell.evaluate('fastfetch');
 		assert.equal(profile._tag, 'ok');

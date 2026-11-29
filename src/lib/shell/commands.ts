@@ -230,6 +230,7 @@ export const RUSH_INIT_SCRIPT = [
 	'HOME=/; export HOME',
 	printFunction('help', help()),
 	printFunction('whoami', lines(sayings.whoami, '')),
+	printFunction('bobr', lines(sayings.bobr)),
 	`fastfetch() {
 		if [ "${'$'}{COLUMNS:-0}" -ge ${FASTFETCH_WIDE_COLUMNS} ]; then
 			printf '%s' ${shellLiteral(fastfetch(FASTFETCH_WIDE_COLUMNS) + CRLF)}

@@ -112,6 +112,7 @@ export const contactRows: readonly {
 ];
 
 export const sayings = {
+	bobr: 'kurwa',
 	whoami:
 		'Uzair Aftab — software engineer in Oslo, Norway. Rust, Zig, and developer tooling.',
 	contactNote: "Email is best. I read everything, though I don't always reply quickly.",
