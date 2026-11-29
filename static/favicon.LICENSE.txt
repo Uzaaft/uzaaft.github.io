@@ -1,0 +1,5 @@
+Beaver emoji (favicon.svg) from Twemoji.
+Copyright Twitter, Inc. and other contributors.
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Source: https://github.com/twitter/twemoji/blob/master/assets/svg/1f9ab.svg
+Artwork used without modification.

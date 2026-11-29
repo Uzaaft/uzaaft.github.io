@@ -572,7 +572,7 @@
 </script>
 
 <svelte:head>
-	<title>Uzair Aftab — uzaaft.me</title>
+	<title>Uzair Aftab</title>
 	<meta
 		name="description"
 		content="Software engineer in Oslo. Rust, Zig, and nix: libghostty-rs, astrocommunity."
