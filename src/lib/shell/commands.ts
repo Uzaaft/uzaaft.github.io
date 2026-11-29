@@ -18,6 +18,7 @@ import {
 	host,
 	now,
 	posts,
+	profile,
 	projects,
 	sayings,
 	urls
@@ -38,53 +39,24 @@ const pad = (text: string, width: number): string => text.padEnd(width, ' ');
 /** Command the live terminal runs on a fresh load. */
 export const BOOT_COMMAND = 'fastfetch';
 
-const DARK_SWATCHES = [
-	Color.Black,
-	Color.Red,
-	Color.Green,
-	Color.Yellow,
-	Color.Blue,
-	Color.Magenta,
-	Color.Cyan,
-	Color.White
-] as const;
+const FASTFETCH_WIDE_COLUMNS = 60;
 
-const BRIGHT_SWATCHES = [
-	Color.BrightBlack,
-	Color.BrightRed,
-	Color.BrightGreen,
-	Color.BrightYellow,
-	Color.BrightBlue,
-	Color.BrightMagenta,
-	Color.BrightCyan,
-	Color.BrightWhite
-] as const;
-
-const swatches = (colors: readonly Color[]): string =>
-	colors.map((color) => fg(color, '███')).join('');
-
-/** The fastfetch card: beaver on the left, key/value rows on the right. */
-export function fastfetch(): string {
-	const artWidth = Math.max(...BEAVER.map((line) => line.length));
-	const title = `${host.user}@${host.machine}`;
-	const labelWidth = Math.max(...fetchRows.map((row) => row.label.length)) + 1;
-	const right: string[] = [
-		boldFg(Color.Yellow, host.user) + fg(Color.Dim, '@') + boldFg(Color.Yellow, host.machine),
-		fg(Color.Dim, '-'.repeat(title.length)),
-		...fetchRows.map((row) => fg(Color.Cyan, pad(`${row.label}:`, labelWidth + 1)) + row.value),
-		swatches(DARK_SWATCHES),
-		swatches(BRIGHT_SWATCHES)
+/** Keep the beaver beside the profile only when both columns fit. */
+export function fastfetch(columns = 0): string {
+	const labelWidth = Math.max(...fetchRows.map((row) => row.label.length)) + 2;
+	const rows = [
+		'',
+		boldFg(Color.Yellow, profile.name),
+		profile.role,
+		'',
+		...fetchRows.map((row) => fg(Color.Cyan, pad(row.label, labelWidth)) + row.value),
+		'',
+		[link(urls.github, 'github'), link(urls.linkedin, 'linkedin'), link(urls.email, 'email')]
+			.map((text) => fg(Color.Blue, text)).join('   ')
 	];
-
-	const height = Math.max(BEAVER.length, right.length);
-	const out: string[] = [];
-
-	for (let i = 0; i < height; i++) {
-		const art = fg(Color.Magenta, pad(BEAVER[i] ?? '', artWidth) + '    ');
-		out.push(art + (right[i] ?? ''));
-	}
-
-	return lines(...out);
+	if (columns < FASTFETCH_WIDE_COLUMNS) return lines(...rows);
+	const artWidth = Math.max(...BEAVER.map((line) => line.length)) + 4;
+	return lines(...rows.map((row, i) => fg(Color.Magenta, pad(BEAVER[i] ?? '', artWidth)) + row));
 }
 
 /**
@@ -92,13 +64,13 @@ export function fastfetch(): string {
  * output, the hint, and a prompt. Shared by the prerendered transcript and
  * the live VT so hydration paints the same grid the HTML already showed.
  */
-export function bootOutput(previous: PreviousLogin | null): string {
+export function bootOutput(previous: PreviousLogin | null, columns = 0): string {
 	return (
 		banner(previous) +
 		prompt('~') +
 		BOOT_COMMAND +
 		CRLF +
-		fastfetch() +
+		fastfetch(columns) +
 		CRLF +
 		hint() +
 		prompt('~')
@@ -149,7 +121,7 @@ export function banner(previous: PreviousLogin | null): string {
 }
 
 export function hint(): string {
-	return lines('', fg(Color.Dim, 'type ') + fg(Color.Green, 'help') + fg(Color.Dim, ' to see what this shell knows.'), '');
+	return lines(sayings.hint, '');
 }
 
 function help(): string {
@@ -258,7 +230,13 @@ export const RUSH_INIT_SCRIPT = [
 	'HOME=/; export HOME',
 	printFunction('help', help()),
 	printFunction('whoami', lines(sayings.whoami, '')),
-	printFunction('fastfetch', fastfetch() + CRLF),
+	`fastfetch() {
+		if [ "${'$'}{COLUMNS:-0}" -ge ${FASTFETCH_WIDE_COLUMNS} ]; then
+			printf '%s' ${shellLiteral(fastfetch(FASTFETCH_WIDE_COLUMNS) + CRLF)}
+		else
+			printf '%s' ${shellLiteral(fastfetch() + CRLF)}
+		fi
+	}`,
 	`ls() {
 		case "$PWD" in
 			/blog) printf '%s' ${shellLiteral(listDirectory('~/blog'))} ;;

@@ -14,7 +14,7 @@ export const urls = {
 	email: 'mailto:hi@uzaaft.me'
 } as const;
 
-/** The beaver. Rendered to the left of the fetch card. */
+/** The beaver shown in wide fetch cards and the blog dashboard. */
 export const BEAVER: readonly string[] = [
 	'  _-----^__',
 	' (   `   ) \\_',
@@ -28,13 +28,17 @@ export const BEAVER: readonly string[] = [
 	' ^---/,,______/==--^--^'
 ];
 
+export const profile = {
+	name: 'Uzair Aftab',
+	role: 'Software engineer at Polymath'
+} as const;
+
 export const fetchRows: readonly { readonly label: string; readonly value: string }[] = [
-	{ label: 'Role', value: 'Software engineer @ Polymath' },
-	{ label: 'Location', value: 'Oslo, Norway' },
-	{ label: 'Tools', value: 'rush · neovim · ghostty' },
-	{ label: 'Languages', value: 'Rust · Zig · Lua · TypeScript' },
-	{ label: 'Currently', value: 'developer tooling, tackling engineering problems' },
-	{ label: 'Education', value: 'NMBU' }
+	{ label: 'Based', value: 'Oslo, Norway' },
+	{ label: 'Focus', value: 'Developer tooling' },
+	{ label: 'Code', value: 'Rust, Zig, Lua, TS' },
+	{ label: 'Tools', value: 'rush, neovim, ghostty' },
+	{ label: 'Study', value: 'NMBU' }
 ];
 
 /** The site's sole blog post for now. */
@@ -117,7 +121,7 @@ export const sayings = {
 		"Ghostty default (Tomorrow Night). The grid you're reading is painted by libghostty-vt compiled to wasm.",
 	sudo: 'uzaaft is not in the sudoers file. This incident has been reported.',
 	exit: "You can't leave. This is a website.",
-	hint: 'type help to see what this shell knows.',
+	hint: 'Try help, projects, or blog.',
 	firstLogin: 'First login on this browser'
 } as const;
 

@@ -14,7 +14,7 @@
 	} from '#lib/shell/ansi.ts';
 	import { bootOutput, complete, RUSH_INIT_SCRIPT } from '#lib/shell/commands.ts';
 	import ghosttyWasmUrl from '#lib/vt/ghostty-vt.wasm?url';
-	import { CHIPS, urls } from '#lib/shell/content.ts';
+	import { CHIPS } from '#lib/shell/content.ts';
 	import { parseShellOutput, type ShellUiEffect } from '#lib/shell/effects.ts';
 	import { beginSession, type Session } from '#lib/shell/session.ts';
 	import { parseTranscript, type Transcript } from '#lib/shell/transcript.ts';
@@ -390,8 +390,10 @@
 		dims = `${grid.cols}×${grid.rows}`;
 		gridCols = grid.cols;
 		gridRows = grid.rows;
+		rush?.evaluate(`COLUMNS=${grid.cols}`);
 		cellWidth = renderer.cell.width;
 		cellHeight = renderer.cell.height;
+		if (!live) boot = parseTranscript(bootOutput(session, grid.cols));
 		paint(true);
 	}
 
@@ -402,6 +404,9 @@
 		ctx.font = `${FONT.sizePx}px ${FONT.family}`;
 		cellWidth = ctx.measureText('M').width;
 		cellHeight = Math.round(FONT.sizePx * FONT.lineHeight);
+		if (surfaceEl) {
+			boot = parseTranscript(bootOutput(session, Math.floor(surfaceEl.clientWidth / cellWidth)));
+		}
 	}
 
 	function startEngine(): Promise<void> {
@@ -509,7 +514,8 @@
 		cellWidth = renderer.cell.width;
 		cellHeight = renderer.cell.height;
 
-		write(bootOutput(session));
+		rush.evaluate(`COLUMNS=${initial.cols}`);
+		write(bootOutput(session, initial.cols));
 
 		const pending = queued.splice(0);
 		for (const raw of pending) submit(raw);
@@ -663,8 +669,6 @@
 	</div>
 	<div class="site-footer">
 		<nav aria-label="Site links">
-			<a href={urls.github} target="_blank" rel="noopener noreferrer">github</a>
-			<a href={urls.email}>email</a>
 			<a class="plain-link" href={resolve('/plain')}>plain page</a>
 		</nav>
 	</div>

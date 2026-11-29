@@ -22,6 +22,26 @@ test('Rush opens the blog reader while cat remains ordinary terminal output', as
 		assert.equal(initialized._tag, 'ok');
 		assert.equal(initialized.value.status, 0);
 
+		const { stripAnsi } = await server.ssrLoadModule('/src/lib/shell/ansi.ts');
+		const profile = shell.evaluate('fastfetch');
+		assert.equal(profile._tag, 'ok');
+		assert.equal(profile.value.status, 0);
+		const visible = stripAnsi(profile.value.stdout);
+		assert.match(visible, /Uzair Aftab/);
+		assert.match(visible, /Software engineer at Polymath/);
+		assert.ok(visible.split(/\r?\n/).every((line) => line.length <= 31));
+		for (const columns of [60, 59]) {
+			const resized = shell.evaluate(`COLUMNS=${columns}; fastfetch`);
+			assert.equal(resized.value.status, 0);
+			const text = stripAnsi(resized.value.stdout);
+			assert.equal(text.includes('_-----^__'), columns === 60);
+			assert.match(text, /Software engineer at Polymath/);
+			assert.ok(text.split(/\r?\n/).every((line) => line.length <= columns));
+		}
+		for (const uri of ['https://github.com/Uzaaft', 'https://www.linkedin.com/in/uzaaft', 'mailto:hi@uzaaft.me']) {
+			assert.ok(profile.value.stdout.includes(`\x1b]8;;${uri}\x1b\\`));
+		}
+
 		for (const command of ['blog', 'open blog']) {
 			const result = shell.evaluate(command);
 			assert.equal(result._tag, 'ok');
