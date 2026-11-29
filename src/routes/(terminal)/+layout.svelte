@@ -662,7 +662,6 @@
 		{@render children()}
 	</div>
 	<div class="site-footer">
-		<span>rush · libghostty-vt · wasm</span>
 		<nav aria-label="Site links">
 			<a href={urls.github} target="_blank" rel="noopener noreferrer">github</a>
 			<a href={urls.email}>email</a>
@@ -933,7 +932,7 @@
 		margin: 0 auto;
 		padding: 10px 4px;
 		display: flex;
-		justify-content: space-between;
+		justify-content: flex-end;
 		gap: 12px;
 		font-size: 11px;
 		color: #8b9096;
