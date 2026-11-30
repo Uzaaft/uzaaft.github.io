@@ -66,9 +66,49 @@ test('Rush opens the blog reader while cat remains ordinary terminal output', as
 		assert.match(output.bytes, /!\[Bobr\]\(\/bobr.gif\)/);
 
 		// The size-optimized embed must retain shell state and virtual navigation.
+		const unsetOldPwd = shell.evaluate('cd -').value;
+		assert.equal(unsetOldPwd.status, 1);
+		assert.match(stripAnsi(unsetOldPwd.stderr), /OLDPWD not set/);
+
 		assert.equal(shell.evaluate('answer=37; cd /blog').value.status, 0);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/blog\n');
 		assert.match(shell.evaluate('ls').value.stdout, /hello-world\.md/);
 		assert.match(shell.evaluate('__site_prompt').value.stdout, /~\/blog/);
+
+		// Parent traversal and sibling navigation must work on the virtual tree.
+		assert.equal(shell.evaluate('cd ..').value.status, 0);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/\n');
+		assert.equal(shell.evaluate('cd -').value.stdout, '/blog\n');
+		assert.equal(shell.evaluate('cd ../projects').value.status, 0);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/projects\n');
+		assert.match(shell.evaluate('ls').value.stdout, /libghostty-vt/);
+		assert.equal(shell.evaluate('cd ~/blog/').value.status, 0);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/blog\n');
+
+		// Files and missing paths must fail without mutating PWD.
+		const nestedMissing = shell.evaluate('cd projects').value;
+		assert.equal(nestedMissing.status, 1);
+		assert.match(stripAnsi(nestedMissing.stderr), /No such file or directory/);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/blog\n');
+
+		const notDir = shell.evaluate('cd hello-world.md').value;
+		assert.equal(notDir.status, 1);
+		assert.match(stripAnsi(notDir.stderr), /Not a directory/);
+
+		const traverseFile = shell.evaluate('cd /about.md/..').value;
+		assert.equal(traverseFile.status, 1);
+		assert.match(stripAnsi(traverseFile.stderr), /Not a directory/);
+
+		const traverseMissing = shell.evaluate('cd /nope/..').value;
+		assert.equal(traverseMissing.status, 1);
+		assert.match(stripAnsi(traverseMissing.stderr), /No such file or directory/);
+
+		const tooMany = shell.evaluate('cd /blog /projects').value;
+		assert.equal(tooMany.status, 1);
+		assert.match(stripAnsi(tooMany.stderr), /too many arguments/);
+
+		assert.equal(shell.evaluate('cd').value.status, 0);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/\n');
 		assert.equal(shell.evaluate('printf "%s" "$((answer + 5))"').value.stdout, '42');
 		assert.equal(shell.evaluate('missing_command').value.status, 127);
 

@@ -225,9 +225,122 @@ const projectsOutput = lines(
 	''
 );
 
+const VIRTUAL_FILES = [
+	'/about.md',
+	'/now.md',
+	'/contact.md',
+	'/cv.pdf',
+	'/.rushrc',
+	...posts.map((post) => `/blog/${post.slug}.md`),
+	...projects.map((project) => `/projects/${project.name}`)
+].join('|');
+
+const cdError = (prefix: string, suffix: string): string =>
+	`printf '%s%s%s' ${shellLiteral(`\x1b[${Color.Red}mcd: ${prefix}`)} "$__cd_arg" ${shellLiteral(`${suffix}${RESET}${CRLF}`)} >&2`;
+
+const cdStaticError = (message: string): string =>
+	`printf '%s' ${shellLiteral(fg(Color.Red, `cd: ${message}`) + CRLF)} >&2`;
+
+/**
+ * Virtual `cd` wrapper for Rush on wasm32.
+ *
+ * Rush's wasm host has no real filesystem: `cd -L` rejects any `..` traversal
+ * because `fileStatus` returns null, while `changeDir` accepts nonexistent
+ * paths. Resolve and validate paths against the site's virtual directories
+ * first, then delegate to `command cd -P` so `$PWD`, `$OLDPWD`, and `pwd`
+ * stay in sync.
+ */
+const CD_FUNCTION = `cd() {
+	local __cd_print=0 __cd_end_opts=0 __cd_arg __cd_path __cd_part __cd_resolved=""
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			--) __cd_end_opts=1; shift; break ;;
+			-L|-P) shift ;;
+			-) break ;;
+			-*)
+				__cd_arg="$1"
+				${cdError('invalid option: ', '')}
+				return 2
+				;;
+			*) break ;;
+		esac
+	done
+	if [ "$#" -gt 1 ]; then
+		${cdStaticError('too many arguments')}
+		return 1
+	fi
+	if [ "$#" -eq 0 ]; then
+		__cd_arg="\${HOME:-/}"
+	elif [ "$__cd_end_opts" -eq 0 ] && [ "$1" = "-" ]; then
+		if [ -z "\${OLDPWD:-}" ]; then
+			${cdStaticError('OLDPWD not set')}
+			return 1
+		fi
+		__cd_arg="$OLDPWD"
+		__cd_print=1
+	else
+		__cd_arg="$1"
+	fi
+	if [ -z "$__cd_arg" ]; then
+		return 0
+	fi
+	case "$__cd_arg" in
+		/*) __cd_path="$__cd_arg/" ;;
+		*) __cd_path="\${PWD:-/}/$__cd_arg/" ;;
+	esac
+	while [ -n "$__cd_path" ]; do
+		__cd_part="\${__cd_path%%/*}"
+		__cd_path="\${__cd_path#*/}"
+		case "$__cd_part" in
+			''|.) continue ;;
+			..)
+				case "\${__cd_resolved:-/}" in
+					/|/blog|/projects) __cd_resolved="\${__cd_resolved%/*}" ;;
+					${VIRTUAL_FILES})
+						${cdError('', ': Not a directory')}
+						return 1
+						;;
+					*)
+						${cdError('', ': No such file or directory')}
+						return 1
+						;;
+				esac
+				;;
+			*)
+				case "\${__cd_resolved:-/}" in
+					${VIRTUAL_FILES})
+						${cdError('', ': Not a directory')}
+						return 1
+						;;
+				esac
+				__cd_resolved="$__cd_resolved/$__cd_part"
+				;;
+		esac
+	done
+	[ -n "$__cd_resolved" ] || __cd_resolved="/"
+	case "$__cd_resolved" in
+		/|/blog|/projects)
+			command cd -P "$__cd_resolved" || return "$?"
+			if [ "$__cd_print" -eq 1 ]; then
+				printf '%s\n' "$PWD"
+			fi
+			return 0
+			;;
+		${VIRTUAL_FILES})
+			${cdError('', ': Not a directory')}
+			return 1
+			;;
+		*)
+			${cdError('', ': No such file or directory')}
+			return 1
+			;;
+	esac
+}`;
+
 /** Rush source evaluated once to install the portfolio's virtual commands. */
 export const RUSH_INIT_SCRIPT = [
 	'HOME=/; export HOME',
+	CD_FUNCTION,
 	printFunction('help', help()),
 	printFunction('whoami', lines(sayings.whoami, '')),
 	printFunction('bobr', lines(sayings.bobr)),
