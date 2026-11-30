@@ -79,6 +79,7 @@
 	let rush: RushShell | null = null;
 	let renderer: CanvasRenderer | null = null;
 	let currentPrompt = '';
+	let currentPwd = '/';
 	let line = $state('');
 	let history: string[] = [];
 	let historyIndex = -1;
@@ -145,9 +146,9 @@
 	}
 
 	function submit(raw: string): void {
-		const command = normalizeCommandInput(raw);
+		const command = normalizeCommandInput(raw).trim();
 		if (!terminal || !rush) {
-			if (command.trim()) {
+			if (command) {
 				queued.push(command);
 			}
 			historyIndex = -1;
@@ -157,7 +158,7 @@
 		}
 
 		live = true;
-		write(command + CRLF);
+		write(raw + CRLF);
 
 		const evaluated = rush.evaluate(command);
 		if (evaluated._tag === 'err') {
@@ -170,8 +171,8 @@
 		write(toVtBytes(parsed.bytes));
 		announceOutput(command, parsed.bytes);
 
-		if (command.trim()) {
-			history = [command.trim(), ...history].slice(0, 50);
+		if (command) {
+			history = [command, ...history].slice(0, 50);
 		}
 		historyIndex = -1;
 		line = '';
@@ -196,6 +197,9 @@
 			return false;
 		}
 		currentPrompt = evaluated.value.stdout;
+		const match = /:([^$]+)\$\s*$/.exec(stripAnsi(currentPrompt));
+		const display = match?.[1] ?? '~';
+		currentPwd = display === '~' ? '/' : display.startsWith('~/') ? display.slice(1) : '/';
 		return true;
 	}
 
@@ -284,10 +288,14 @@
 
 		if (event.key === 'Tab' && !event.shiftKey) {
 			event.preventDefault();
-			const completion = complete(line);
+			const completion = complete(line, currentPwd);
 			if (completion.kind === 'single') {
 				line = completion.input;
 			} else if (completion.kind === 'many') {
+				if (completion.input !== undefined && completion.input !== line) {
+					line = completion.input;
+					return;
+				}
 				if (!terminal) {
 					void startEngine();
 					return;
@@ -320,12 +328,13 @@
 	}
 
 	/**
-	 * Pasted text can carry newlines and keyboard layouts can emit NBSP
-	 * (U+00A0). Reassign only on change: an unconditional set would move
+	 * Pasted or dropped text can carry newlines, which a single terminal line
+	 * cannot. Enter is already preventDefault'd in onKeyDown, so paste is the
+	 * only source. Reassign only on change: an unconditional set would move
 	 * the caret to the end on every keystroke.
 	 */
-	function normalizeEditorInput(): void {
-		const cleaned = normalizeCommandInput(line);
+	function stripPastedNewlines(): void {
+		const cleaned = line.replace(/[\r\n]+/g, ' ');
 		if (cleaned !== line) line = cleaned;
 	}
 
@@ -375,7 +384,7 @@
 
 		event.preventDefault();
 		captureEl.focus();
-		line += normalizeCommandInput(event.key);
+		line += event.key;
 	}
 
 	function fitToSurface(): void {
@@ -626,7 +635,7 @@
 						bind:this={captureEl}
 						bind:value={line}
 						onkeydown={onKeyDown}
-						oninput={normalizeEditorInput}
+						oninput={stripPastedNewlines}
 						class="capture"
 						rows="1"
 						wrap="off"

@@ -10,7 +10,7 @@ test('Rush opens the blog reader while cat remains ordinary terminal output', as
 	let shell;
 	try {
 		const { RushModule } = await server.ssrLoadModule('/src/lib/rush/module.ts');
-		const { normalizeCommandInput, RUSH_INIT_SCRIPT } = await server.ssrLoadModule(
+		const { complete, normalizeCommandInput, RUSH_INIT_SCRIPT } = await server.ssrLoadModule(
 			'/src/lib/shell/commands.ts'
 		);
 		const { parseShellOutput } = await server.ssrLoadModule('/src/lib/shell/effects.ts');
@@ -113,13 +113,30 @@ test('Rush opens the blog reader while cat remains ordinary terminal output', as
 		assert.equal(shell.evaluate('pwd').value.stdout, '/\n');
 
 		// NBSP / Unicode spaces from keyboard layouts must normalize to ASCII space.
-		assert.equal(normalizeCommandInput('ls\u00a0'), 'ls ');
-		assert.equal(normalizeCommandInput('cd\u00a0blog\u202f'), 'cd blog ');
-		assert.equal(shell.evaluate(normalizeCommandInput('ls\u00a0')).value.status, 0);
-		assert.equal(shell.evaluate(normalizeCommandInput('cd\u00a0blog\u00a0')).value.status, 0);
+		assert.equal(normalizeCommandInput('ls\u00a0').trim(), 'ls');
+		assert.equal(normalizeCommandInput('cd\u00a0blog\u202f').trim(), 'cd blog');
+		assert.equal(shell.evaluate(normalizeCommandInput('ls\u00a0').trim()).value.status, 0);
+		assert.match(shell.evaluate('ls projects').value.stdout, /libghostty-vt/);
+		assert.match(shell.evaluate('ls -la blog').value.stdout, /hello-world\.md/);
+		assert.equal(shell.evaluate('ls nope').value.status, 1);
+		assert.equal(shell.evaluate(normalizeCommandInput('cd\u00a0blog\u00a0').trim()).value.status, 0);
 		assert.equal(shell.evaluate('pwd').value.stdout, '/blog\n');
-		assert.equal(shell.evaluate(normalizeCommandInput('cd\u00a0')).value.status, 0);
+		assert.match(shell.evaluate('ls ..').value.stdout, /projects\//);
+		assert.equal(shell.evaluate(normalizeCommandInput('cd\u00a0').trim()).value.status, 0);
 		assert.equal(shell.evaluate('pwd').value.stdout, '/\n');
+
+		// Tab completion must complete commands, paths, and open targets.
+		assert.deepEqual(complete('l'), { kind: 'single', input: 'ls ' });
+		assert.deepEqual(complete('ls p'), { kind: 'single', input: 'ls projects/' });
+		assert.deepEqual(complete('ls\u00a0p'), { kind: 'single', input: 'ls projects/' });
+		assert.deepEqual(complete('cd b'), { kind: 'single', input: 'cd blog/' });
+		assert.deepEqual(complete('cd ../p', '/blog'), { kind: 'single', input: 'cd ../projects/' });
+		assert.deepEqual(complete('cat a'), { kind: 'single', input: 'cat about.md' });
+		assert.deepEqual(complete('cat b'), { kind: 'single', input: 'cat blog/' });
+		assert.deepEqual(complete('cat blog/h'), { kind: 'single', input: 'cat blog/hello-world.md' });
+		assert.deepEqual(complete('cat h', '/blog'), { kind: 'single', input: 'cat hello-world.md' });
+		assert.deepEqual(complete('open g'), { kind: 'single', input: 'open github' });
+		assert.deepEqual(complete('cd '), { kind: 'many', matches: ['blog/', 'projects/'], input: undefined });
 		assert.equal(shell.evaluate('printf "%s" "$((answer + 5))"').value.stdout, '42');
 		assert.equal(shell.evaluate('missing_command').value.status, 127);
 

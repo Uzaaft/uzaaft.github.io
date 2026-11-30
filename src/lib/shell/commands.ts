@@ -235,11 +235,57 @@ const VIRTUAL_FILES = [
 	...projects.map((project) => `/projects/${project.name}`)
 ].join('|');
 
-const cdError = (prefix: string, suffix: string): string =>
-	`printf '%s%s%s' ${shellLiteral(`\x1b[${Color.Red}mcd: ${prefix}`)} "$__cd_arg" ${shellLiteral(`${suffix}${RESET}${CRLF}`)} >&2`;
+const pathError = (cmd: string, prefix: string, argVar: string, suffix: string): string =>
+	`printf '%s%s%s' ${shellLiteral(`\x1b[${Color.Red}m${cmd}: ${prefix}`)} "$${argVar}" ${shellLiteral(`${suffix}${RESET}${CRLF}`)} >&2`;
 
 const cdStaticError = (message: string): string =>
 	`printf '%s' ${shellLiteral(fg(Color.Red, `cd: ${message}`) + CRLF)} >&2`;
+
+const RESOLVE_PATH_FUNCTION = `__site_resolve_path() {
+	local __rp_arg="$1" __rp_path __rp_part __rp_resolved=""
+	__site_path=""
+	__site_path_kind=""
+	case "$__rp_arg" in
+		/*) __rp_path="$__rp_arg/" ;;
+		*) __rp_path="\${PWD:-/}/$__rp_arg/" ;;
+	esac
+	while [ -n "$__rp_path" ]; do
+		__rp_part="\${__rp_path%%/*}"
+		__rp_path="\${__rp_path#*/}"
+		case "$__rp_part" in
+			''|.) continue ;;
+			..)
+				case "\${__rp_resolved:-/}" in
+					/|/blog|/projects) __rp_resolved="\${__rp_resolved%/*}" ;;
+					${VIRTUAL_FILES})
+						__site_path_kind="notdir"
+						return 1
+						;;
+					*)
+						__site_path_kind="missing"
+						return 1
+						;;
+				esac
+				;;
+			*)
+				case "\${__rp_resolved:-/}" in
+					${VIRTUAL_FILES})
+						__site_path_kind="notdir"
+						return 1
+						;;
+				esac
+				__rp_resolved="$__rp_resolved/$__rp_part"
+				;;
+		esac
+	done
+	[ -n "$__rp_resolved" ] || __rp_resolved="/"
+	__site_path="$__rp_resolved"
+	case "$__site_path" in
+		/|/blog|/projects) __site_path_kind="dir"; return 0 ;;
+		${VIRTUAL_FILES}) __site_path_kind="file"; return 0 ;;
+		*) __site_path_kind="missing"; return 1 ;;
+	esac
+}`;
 
 /**
  * Virtual `cd` wrapper for Rush on wasm32.
@@ -251,7 +297,7 @@ const cdStaticError = (message: string): string =>
  * stay in sync.
  */
 const CD_FUNCTION = `cd() {
-	local __cd_print=0 __cd_end_opts=0 __cd_arg __cd_path __cd_part __cd_resolved=""
+	local __cd_print=0 __cd_end_opts=0 __cd_arg
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			--) __cd_end_opts=1; shift; break ;;
@@ -259,7 +305,7 @@ const CD_FUNCTION = `cd() {
 			-) break ;;
 			-*)
 				__cd_arg="$1"
-				${cdError('invalid option: ', '')}
+				${pathError('cd', 'invalid option: ', '__cd_arg', '')}
 				return 2
 				;;
 			*) break ;;
@@ -284,54 +330,56 @@ const CD_FUNCTION = `cd() {
 	if [ -z "$__cd_arg" ]; then
 		return 0
 	fi
-	case "$__cd_arg" in
-		/*) __cd_path="$__cd_arg/" ;;
-		*) __cd_path="\${PWD:-/}/$__cd_arg/" ;;
-	esac
-	while [ -n "$__cd_path" ]; do
-		__cd_part="\${__cd_path%%/*}"
-		__cd_path="\${__cd_path#*/}"
-		case "$__cd_part" in
-			''|.) continue ;;
-			..)
-				case "\${__cd_resolved:-/}" in
-					/|/blog|/projects) __cd_resolved="\${__cd_resolved%/*}" ;;
-					${VIRTUAL_FILES})
-						${cdError('', ': Not a directory')}
-						return 1
-						;;
-					*)
-						${cdError('', ': No such file or directory')}
-						return 1
-						;;
-				esac
-				;;
-			*)
-				case "\${__cd_resolved:-/}" in
-					${VIRTUAL_FILES})
-						${cdError('', ': Not a directory')}
-						return 1
-						;;
-				esac
-				__cd_resolved="$__cd_resolved/$__cd_part"
-				;;
-		esac
-	done
-	[ -n "$__cd_resolved" ] || __cd_resolved="/"
-	case "$__cd_resolved" in
-		/|/blog|/projects)
-			command cd -P "$__cd_resolved" || return "$?"
+	__site_resolve_path "$__cd_arg"
+	case "$__site_path_kind" in
+		dir)
+			command cd -P "$__site_path" || return "$?"
 			if [ "$__cd_print" -eq 1 ]; then
 				printf '%s\n' "$PWD"
 			fi
 			return 0
 			;;
-		${VIRTUAL_FILES})
-			${cdError('', ': Not a directory')}
+		file|notdir)
+			${pathError('cd', '', '__cd_arg', ': Not a directory')}
 			return 1
 			;;
 		*)
-			${cdError('', ': No such file or directory')}
+			${pathError('cd', '', '__cd_arg', ': No such file or directory')}
+			return 1
+			;;
+	esac
+}`;
+
+const LS_FUNCTION = `ls() {
+	local __ls_target=""
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			--) shift; break ;;
+			-*) shift ;;
+			*) break ;;
+		esac
+	done
+	__ls_target="\${1:-$PWD}"
+	__site_resolve_path "$__ls_target"
+	case "$__site_path_kind" in
+		dir)
+			case "$__site_path" in
+				/blog) printf '%s' ${shellLiteral(listDirectory('~/blog'))} ;;
+				/projects) printf '%s' ${shellLiteral(listDirectory('~/projects'))} ;;
+				*) printf '%s' ${shellLiteral(listDirectory('~'))} ;;
+			esac
+			return 0
+			;;
+		file)
+			printf '%s%s' "$__ls_target" ${shellLiteral(CRLF + CRLF)}
+			return 0
+			;;
+		notdir)
+			${pathError('ls', '', '__ls_target', ': Not a directory')}
+			return 1
+			;;
+		*)
+			${pathError('ls', '', '__ls_target', ': No such file or directory')}
 			return 1
 			;;
 	esac
@@ -340,7 +388,9 @@ const CD_FUNCTION = `cd() {
 /** Rush source evaluated once to install the portfolio's virtual commands. */
 export const RUSH_INIT_SCRIPT = [
 	'HOME=/; export HOME',
+	RESOLVE_PATH_FUNCTION,
 	CD_FUNCTION,
+	LS_FUNCTION,
 	printFunction('help', help()),
 	printFunction('whoami', lines(sayings.whoami, '')),
 	printFunction('bobr', lines(sayings.bobr)),
@@ -350,13 +400,6 @@ export const RUSH_INIT_SCRIPT = [
 		else
 			printf '%s' ${shellLiteral(fastfetch() + CRLF)}
 		fi
-	}`,
-	`ls() {
-		case "$PWD" in
-			/blog) printf '%s' ${shellLiteral(listDirectory('~/blog'))} ;;
-			/projects) printf '%s' ${shellLiteral(listDirectory('~/projects'))} ;;
-			*) printf '%s' ${shellLiteral(listDirectory('~'))} ;;
-		esac
 	}`,
 	printFunction('sl', effectMarker('train')),
 	`cat() {
@@ -412,21 +455,135 @@ export const RUSH_INIT_SCRIPT = [
 export const normalizeCommandInput = (input: string): string =>
 	input.replace(/[\r\n]+/g, ' ').replace(/[^\S\t ]/g, ' ');
 
+const VIRTUAL_DIRS: Readonly<Record<string, { readonly dirs: readonly string[]; readonly files: readonly string[] }>> = {
+	'/': {
+		dirs: ['blog/', 'projects/'],
+		files: ['about.md', 'now.md', 'contact.md', 'cv.pdf', '.rushrc']
+	},
+	'/blog': {
+		dirs: [],
+		files: posts.map((post) => `${post.slug}.md`)
+	},
+	'/projects': {
+		dirs: [],
+		files: projects.map((project) => project.name)
+	}
+};
+
+const OPEN_COMPLETION_TARGETS: readonly string[] = ['blog', ...Object.keys(OPEN_TARGETS)];
+
+function commonPrefix(items: readonly string[]): string {
+	let prefix = items[0] ?? '';
+	for (let i = 1; i < items.length; i++) {
+		const item = items[i] ?? '';
+		let j = 0;
+		while (j < prefix.length && j < item.length && prefix[j] === item[j]) j++;
+		prefix = prefix.slice(0, j);
+		if (!prefix) break;
+	}
+	return prefix;
+}
+
+function resolveVirtualDir(cwd: string, dirPart: string): string | null {
+	if (dirPart === '') return cwd;
+	const raw =
+		dirPart === '~/' || dirPart === '~'
+			? '/'
+			: dirPart.startsWith('~/')
+				? `/${dirPart.slice(2)}`
+				: dirPart.startsWith('/')
+					? dirPart
+					: `${cwd}/${dirPart}`;
+	const parts: string[] = [];
+	for (const segment of raw.split('/')) {
+		if (!segment || segment === '.') continue;
+		if (segment === '..') {
+			parts.pop();
+			continue;
+		}
+		parts.push(segment);
+	}
+	const resolved = parts.length === 0 ? '/' : `/${parts.join('/')}`;
+	return resolved in VIRTUAL_DIRS ? resolved : null;
+}
+
 /**
- * Tab completion over the builtin list.
+ * Tab completion over commands and arguments (`cd`, `ls`, `cat`, `open`).
  *
- * Returns the completed input when exactly one command matches, the list of
- * candidates when several do, and nothing when none do.
+ * Returns the completed input when exactly one candidate matches, extends to
+ * the longest shared prefix when several candidates share more than typed, and
+ * otherwise lists the candidates.
  */
 export function complete(
-	input: string
-): { readonly kind: 'none' } | { readonly kind: 'single'; readonly input: string } | {
-	readonly kind: 'many';
-	readonly matches: readonly string[];
-} {
-	if (input.includes(' ')) return { kind: 'none' };
-	const matches = COMMANDS.filter((command) => command.startsWith(input));
+	input: string,
+	cwd = '/'
+):
+	| { readonly kind: 'none' }
+	| { readonly kind: 'single'; readonly input: string }
+	| {
+			readonly kind: 'many';
+			readonly matches: readonly string[];
+			readonly input?: string;
+	  } {
+	const normalized = normalizeCommandInput(input);
+	const split = normalized.lastIndexOf(' ');
+
+	if (split === -1) {
+		const matches = COMMANDS.filter((command) => command.startsWith(normalized));
+		if (matches.length === 0) return { kind: 'none' };
+		if (matches.length === 1) return { kind: 'single', input: `${matches[0]} ` };
+		const shared = commonPrefix(matches);
+		return {
+			kind: 'many',
+			matches,
+			input: shared.length > normalized.length ? shared : undefined
+		};
+	}
+
+	const command = normalized.trimStart().split(/\s+/, 1)[0] ?? '';
+	const head = normalized.slice(0, split + 1);
+	const token = normalized.slice(split + 1);
+
+	if (command === 'open') {
+		const matches = OPEN_COMPLETION_TARGETS.filter((target) => target.startsWith(token));
+		if (matches.length === 0) return { kind: 'none' };
+		if (matches.length === 1) return { kind: 'single', input: `${head}${matches[0]}` };
+		const shared = commonPrefix(matches);
+		return {
+			kind: 'many',
+			matches,
+			input: shared.length > token.length ? `${head}${shared}` : undefined
+		};
+	}
+
+	if (command !== 'cd' && command !== 'ls' && command !== 'cat') {
+		return { kind: 'none' };
+	}
+
+	const slash = token.lastIndexOf('/');
+	const dirPart = slash === -1 ? '' : token.slice(0, slash + 1);
+	const leaf = slash === -1 ? token : token.slice(slash + 1);
+	const dir = resolveVirtualDir(cwd, dirPart);
+	if (dir === null) return { kind: 'none' };
+
+	const entry = VIRTUAL_DIRS[dir];
+	const candidates: string[] =
+		command === 'cd'
+			? [...entry.dirs, ...(leaf.startsWith('.') && dir !== '/' ? ['../'] : [])]
+			: command === 'cat'
+				? [...entry.files, ...entry.dirs]
+				: [...entry.dirs, ...entry.files];
+
+	const matches = candidates.filter((item) => item.startsWith(leaf));
 	if (matches.length === 0) return { kind: 'none' };
-	if (matches.length === 1) return { kind: 'single', input: `${matches[0]} ` };
-	return { kind: 'many', matches };
+	if (matches.length === 1) {
+		return { kind: 'single', input: `${head}${dirPart}${matches[0]}` };
+	}
+
+	const shared = commonPrefix(matches);
+	return {
+		kind: 'many',
+		matches,
+		input: shared.length > leaf.length ? `${head}${dirPart}${shared}` : undefined
+	};
 }
