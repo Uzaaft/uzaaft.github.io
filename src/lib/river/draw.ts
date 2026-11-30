@@ -34,7 +34,7 @@ export function drawRiver(
 	}
 	ctx.globalAlpha = 1;
 	ctx.font = '15px monospace';
-	ctx.fillStyle = '#6c7079';
+	ctx.fillStyle = '#7f8694';
 	ctx.fillText('____/____', w - 112, h - 64);
 	ctx.globalAlpha = 0.65;
 	ctx.fillStyle = '#b5bd68';
@@ -97,24 +97,24 @@ export function drawRiver(
 			let color: string;
 			if (sample.part === 'tail') {
 				glyph = sample.edge > 0.82 ? ':' : (Math.floor(x / 5) + Math.floor(y / 8)) % 2 ? 'X' : '#';
-				color = '#8b9096';
+				color = '#9da5b4';
 			} else if (sample.part === 'foot') {
 				glyph = ';';
-				color = '#8b9096';
+				color = '#9da5b4';
 			} else if (sample.part === 'ear') {
 				glyph = sample.edge < 0.4 ? 'o' : ':';
 				color = '#c5c8c6';
 			} else {
 				const light = Math.max(0, 1 - sample.edge);
 				glyph = '.,:;+tx%#@'[Math.min(9, Math.max(0, Math.floor(light * 7 + Math.abs(noise) * 2)))];
-				color = sample.edge > 0.84 ? '#8b9096' : y < -4 ? '#e8eaea' : '#c5c8c6';
+				color = sample.edge > 0.84 ? '#9da5b4' : y < -4 ? '#eaeaea' : '#c5c8c6';
 				if (sample.part === 'muzzle') {
 					glyph = ':';
 					color = '#c5c8c6';
 				}
 				if (x > 76 && x < 85 && Math.abs(Math.abs(y) - 14) < 3) {
 					glyph = 'o';
-					color = '#e8eaea';
+					color = '#eaeaea';
 				}
 				if (x > 102 && Math.abs(y) < 6) {
 					glyph = '@';
@@ -129,7 +129,7 @@ export function drawRiver(
 		for (let i = 0; i < 3; i++) {
 			const x = 96 + i * 4;
 			const y = side * (13 + i * 4);
-			ctx.fillStyle = '#6c7079';
+			ctx.fillStyle = '#7f8694';
 			ctx.fillText(
 				i === 1 ? '-' : side < 0 ? '/' : '\\',
 				cx + (x * cos - y * sin) * scale,

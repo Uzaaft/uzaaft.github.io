@@ -119,7 +119,7 @@ export const sayings = {
 	rushrc: 'abbr --add vim nvim   # you were expecting secrets?',
 	cvBinary: 'cat: cv.pdf: binary file (try `open email` and just ask)',
 	theme:
-		"Ghostty default (Tomorrow Night). The grid you're reading is painted by libghostty-vt compiled to wasm.",
+		"Ghostty default (#282c34 / #ffffff). The grid you're reading is painted by libghostty-vt compiled to wasm.",
 	sudo: 'uzaaft is not in the sudoers file. This incident has been reported.',
 	exit: "You can't leave. This is a website.",
 	hint: 'Try help, projects, or blog.',

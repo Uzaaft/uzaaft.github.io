@@ -15,16 +15,24 @@ test('the shipped Ghostty module can render styled terminal output', async () =>
 		const created = VtTerminal.create(loaded.value, 40, 6);
 		assert.equal(created._tag, 'ok');
 		terminal = created.value;
-		terminal.writeText('\x1b[1;31mhello\x1b[0m\r\nworld');
+		terminal.writeText('\x1b[1;31mhello\x1b[0m\r\n\x1b[90mdim\x1b[0m world');
 		const snapshot = terminal.snapshot();
 		assert.equal(snapshot._tag, 'ok');
+		assert.deepEqual(snapshot.value.foreground, { r: 0xff, g: 0xff, b: 0xff });
+		assert.deepEqual(snapshot.value.background, { r: 0x28, g: 0x2c, b: 0x34 });
 		assert.equal(snapshot.value.lines[0].runs[0].text, 'hello');
 		assert.equal(snapshot.value.lines[0].runs[0].bold, true);
 		assert.deepEqual(snapshot.value.lines[0].runs[0].fg, { r: 204, g: 102, b: 102 });
-		assert.equal(snapshot.value.lines[1].runs[0].text.trimEnd(), 'world');
-		assert.equal(snapshot.value.lines[1].runs[0].bold, false);
-		assert.equal(snapshot.value.cursor.x, 5);
+		assert.equal(snapshot.value.lines[1].runs[0].text, 'dim');
+		assert.deepEqual(snapshot.value.lines[1].runs[0].fg, { r: 0x66, g: 0x66, b: 0x66 });
+		assert.equal(snapshot.value.lines[1].runs[1].text.trimEnd(), ' world');
+		assert.equal(snapshot.value.lines[1].runs[1].bold, false);
+		assert.equal(snapshot.value.cursor.x, 9);
 		assert.equal(snapshot.value.cursor.y, 1);
+
+		const { parseTranscript } = await server.ssrLoadModule('/src/lib/shell/transcript.ts');
+		const parsed = parseTranscript('\x1b[90mdim\x1b[0m');
+		assert.equal(parsed.lines[0].runs[0].color, '#666666');
 
 		terminal.writeText('\r\n\x1b]8;;https://example.com/work\x07linked\x1b]8;;\x07 plain');
 		const linked = terminal.snapshot().value.lines[2].runs;

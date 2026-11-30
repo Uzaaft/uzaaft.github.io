@@ -80,8 +80,8 @@
 		z-index: 2;
 		padding: 8px 12px;
 		transform: translateY(-160%);
-		color: #1d1f21;
-		background: #f0c674;
+		color: var(--bg);
+		background: var(--yellow);
 		border-radius: 4px;
 	}
 
@@ -109,7 +109,7 @@
 	h1,
 	h2,
 	h3 {
-		color: #e8eaea;
+		color: var(--fg-bright);
 		line-height: 1.2;
 	}
 
@@ -136,17 +136,17 @@
 	.lede {
 		max-width: 38rem;
 		font-size: 1.2rem;
-		color: #b8bcba;
+		color: var(--white);
 	}
 
 	a {
-		color: #9fc5e0;
+		color: var(--bright-blue);
 		text-decoration: underline;
 		text-underline-offset: 0.18em;
 	}
 
 	a:focus-visible {
-		outline: 3px solid #f0c674;
+		outline: 3px solid var(--yellow);
 		outline-offset: 3px;
 	}
 
@@ -159,15 +159,15 @@
 
 	.cards li {
 		padding: 1rem;
-		background: #202325;
-		border: 1px solid #3a3f43;
+		background: var(--bg-card);
+		border: 1px solid var(--line-bright);
 		border-radius: 6px;
 	}
 
 	.language,
 	.meta,
 	address span {
-		color: #aeb3b8;
+		color: var(--fg-muted);
 	}
 
 	.meta {

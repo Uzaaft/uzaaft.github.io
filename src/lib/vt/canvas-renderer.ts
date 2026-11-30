@@ -4,9 +4,9 @@
  * Repaints per row and only when a row is dirty, so an idle terminal costs
  * nothing and a keystroke repaints one line rather than the screen.
  *
- * libghostty reports the terminal's own default colors as white-on-black; the
- * site's palette is supplied by the caller and substituted wherever a cell has
- * no explicit color.
+ * The terminal's default foreground/background (Ghostty default: #ffffff on
+ * #282c34) is supplied by the caller and substituted wherever a cell has no
+ * explicit color.
  */
 
 import type { CellRun, GridSnapshot, ImagePlacement, Rgb, TerminalImage } from './terminal';

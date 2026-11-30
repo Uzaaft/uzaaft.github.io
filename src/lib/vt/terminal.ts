@@ -50,6 +50,14 @@ const CELL_DATA_HAS_HYPERLINK = 7;
 const ROW_DATA_HAS_HYPERLINK = 5;
 const POINT_TAG_VIEWPORT = 1;
 
+const TERMINAL_OPTION_COLOR_FOREGROUND = 12;
+const TERMINAL_OPTION_COLOR_BACKGROUND = 13;
+const TERMINAL_OPTION_KITTY_IMAGE_STORAGE_LIMIT = 16;
+
+/** Ghostty's default window foreground/background from `src/config/Config.zig`. */
+export const GHOSTTY_DEFAULT_FOREGROUND: Rgb = { r: 0xff, g: 0xff, b: 0xff };
+export const GHOSTTY_DEFAULT_BACKGROUND: Rgb = { r: 0x28, g: 0x2c, b: 0x34 };
+
 /** Longest UTF-8 grapheme cluster we read from a single cell. */
 const GRAPHEME_CAP = 64;
 const HYPERLINK_CAP = 2048;
@@ -206,10 +214,38 @@ export class VtTerminal {
 		const terminal = vt.readPointer(termSlot);
 		e.ghostty_wasm_free_opaque(termSlot);
 
+		// Configure Ghostty's default foreground/background so render_state
+		// reports #ffffff on #282c34 instead of unset defaults.
+		const fgCode = vt.withScratch(3, (ptr) => {
+			vt.bytes(ptr, 3).set([
+				GHOSTTY_DEFAULT_FOREGROUND.r,
+				GHOSTTY_DEFAULT_FOREGROUND.g,
+				GHOSTTY_DEFAULT_FOREGROUND.b
+			]);
+			return e.ghostty_terminal_set(terminal, TERMINAL_OPTION_COLOR_FOREGROUND, ptr);
+		});
+		if (fgCode !== GHOSTTY_SUCCESS) {
+			e.ghostty_terminal_free(terminal);
+			return err(new VtCallFailed('ghostty_terminal_set(COLOR_FOREGROUND)', fgCode));
+		}
+
+		const bgCode = vt.withScratch(3, (ptr) => {
+			vt.bytes(ptr, 3).set([
+				GHOSTTY_DEFAULT_BACKGROUND.r,
+				GHOSTTY_DEFAULT_BACKGROUND.g,
+				GHOSTTY_DEFAULT_BACKGROUND.b
+			]);
+			return e.ghostty_terminal_set(terminal, TERMINAL_OPTION_COLOR_BACKGROUND, ptr);
+		});
+		if (bgCode !== GHOSTTY_SUCCESS) {
+			e.ghostty_terminal_free(terminal);
+			return err(new VtCallFailed('ghostty_terminal_set(COLOR_BACKGROUND)', bgCode));
+		}
+
 		// kitty_graphics.h: nonzero storage enables direct RGB/RGBA KIP.
 		const imageCode = vt.withScratch(8, (ptr) => {
 			vt.view().setBigUint64(ptr, 64n * 1024n * 1024n, true);
-			return e.ghostty_terminal_set(terminal, 16, ptr);
+			return e.ghostty_terminal_set(terminal, TERMINAL_OPTION_KITTY_IMAGE_STORAGE_LIMIT, ptr);
 		});
 		if (imageCode !== GHOSTTY_SUCCESS) {
 			e.ghostty_terminal_free(terminal);
@@ -504,8 +540,8 @@ export class VtTerminal {
 		}
 		const rows = this.readU32();
 
-		const foreground = this.readColor(DATA_COLOR_FOREGROUND) ?? { r: 197, g: 200, b: 198 };
-		const background = this.readColor(DATA_COLOR_BACKGROUND) ?? { r: 29, g: 31, b: 33 };
+		const foreground = this.readColor(DATA_COLOR_FOREGROUND) ?? GHOSTTY_DEFAULT_FOREGROUND;
+		const background = this.readColor(DATA_COLOR_BACKGROUND) ?? GHOSTTY_DEFAULT_BACKGROUND;
 
 		const cursor = this.readCursor();
 

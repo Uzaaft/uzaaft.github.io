@@ -2,9 +2,10 @@
  * SGR escape-sequence helpers.
  *
  * Colors are emitted as palette indices rather than truecolor because
- * libghostty's default palette is Tomorrow Night — the same theme as
- * `src/app.css` — so `\x1b[32m` already resolves to #b5bd68. Using indices
- * keeps the byte stream small and lets the terminal own color resolution.
+ * libghostty's built-in default palette matches `src/app.css` and
+ * `src/lib/shell/transcript.ts` — so `\x1b[32m` already resolves to #b5bd68.
+ * Using indices keeps the byte stream small and lets the terminal own color
+ * resolution.
  */
 
 const ESC = '\x1b';

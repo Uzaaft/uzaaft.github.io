@@ -6,7 +6,7 @@
 
 import { Color } from './ansi';
 
-/** Tomorrow Night, matching Ghostty's default palette and `src/app.css`. */
+/** Ghostty's default 16-color ANSI palette (from `src/terminal/color.zig`). */
 const PALETTE: Readonly<Record<number, string>> = {
 	[Color.Black]: '#1d1f21',
 	[Color.Red]: '#cc6666',
@@ -16,7 +16,7 @@ const PALETTE: Readonly<Record<number, string>> = {
 	[Color.Magenta]: '#b294bb',
 	[Color.Cyan]: '#8abeb7',
 	[Color.White]: '#c5c8c6',
-	[Color.BrightBlack]: '#969896',
+	[Color.BrightBlack]: '#666666',
 	[Color.BrightRed]: '#d54e53',
 	[Color.BrightGreen]: '#b9ca4a',
 	[Color.BrightYellow]: '#e7c547',

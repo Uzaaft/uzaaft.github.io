@@ -336,7 +336,7 @@
 		flex-shrink: 0;
 		padding: 18px 0;
 		border-right: 1px solid var(--line-soft);
-		background: #1a1c1e;
+		background: var(--bg-sidebar);
 	}
 	.file-tree a {
 		display: flex;
@@ -379,7 +379,7 @@
 	}
 	.title-row {
 		border-left: 3px solid var(--green);
-		background: #242820;
+		background: var(--bg-highlight);
 		padding: 8px 0;
 	}
 	.title-row .line-number {
