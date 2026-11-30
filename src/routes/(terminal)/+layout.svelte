@@ -12,7 +12,12 @@
 		SHOW_CURSOR,
 		stripAnsi
 	} from '#lib/shell/ansi.ts';
-	import { bootOutput, complete, RUSH_INIT_SCRIPT } from '#lib/shell/commands.ts';
+	import {
+		bootOutput,
+		complete,
+		normalizeCommandInput,
+		RUSH_INIT_SCRIPT
+	} from '#lib/shell/commands.ts';
 	import ghosttyWasmUrl from '#lib/vt/ghostty-vt.wasm?url';
 	import { CHIPS } from '#lib/shell/content.ts';
 	import { parseShellOutput, type ShellUiEffect } from '#lib/shell/effects.ts';
@@ -140,9 +145,10 @@
 	}
 
 	function submit(raw: string): void {
+		const command = normalizeCommandInput(raw);
 		if (!terminal || !rush) {
-			if (raw.trim()) {
-				queued.push(raw);
+			if (command.trim()) {
+				queued.push(command);
 			}
 			historyIndex = -1;
 			line = '';
@@ -151,9 +157,9 @@
 		}
 
 		live = true;
-		write(raw + CRLF);
+		write(command + CRLF);
 
-		const evaluated = rush.evaluate(raw);
+		const evaluated = rush.evaluate(command);
 		if (evaluated._tag === 'err') {
 			failure = evaluated.error.message;
 			return;
@@ -162,10 +168,10 @@
 			evaluated.value.stdout + evaluated.value.stderr
 		);
 		write(toVtBytes(parsed.bytes));
-		announceOutput(raw, parsed.bytes);
+		announceOutput(command, parsed.bytes);
 
-		if (raw.trim()) {
-			history = [raw.trim(), ...history].slice(0, 50);
+		if (command.trim()) {
+			history = [command.trim(), ...history].slice(0, 50);
 		}
 		historyIndex = -1;
 		line = '';
@@ -314,13 +320,12 @@
 	}
 
 	/**
-	 * Pasted or dropped text can carry newlines, which a single terminal line
-	 * cannot. Enter is already preventDefault'd in onKeyDown, so paste is the
-	 * only source. Reassign only on change: an unconditional set would move
+	 * Pasted text can carry newlines and keyboard layouts can emit NBSP
+	 * (U+00A0). Reassign only on change: an unconditional set would move
 	 * the caret to the end on every keystroke.
 	 */
-	function stripPastedNewlines(): void {
-		const cleaned = line.replace(/[\r\n]+/g, ' ');
+	function normalizeEditorInput(): void {
+		const cleaned = normalizeCommandInput(line);
 		if (cleaned !== line) line = cleaned;
 	}
 
@@ -370,7 +375,7 @@
 
 		event.preventDefault();
 		captureEl.focus();
-		line += event.key;
+		line += normalizeCommandInput(event.key);
 	}
 
 	function fitToSurface(): void {
@@ -621,7 +626,7 @@
 						bind:this={captureEl}
 						bind:value={line}
 						onkeydown={onKeyDown}
-						oninput={stripPastedNewlines}
+						oninput={normalizeEditorInput}
 						class="capture"
 						rows="1"
 						wrap="off"
@@ -632,6 +637,7 @@
 						style:line-height={`${cellHeight}px`}
 						spellcheck="false"
 						autocomplete="off"
+						autocorrect="off"
 						autocapitalize="off"
 						data-1p-ignore
 						data-lpignore="true"

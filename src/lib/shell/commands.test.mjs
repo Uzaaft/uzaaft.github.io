@@ -10,7 +10,9 @@ test('Rush opens the blog reader while cat remains ordinary terminal output', as
 	let shell;
 	try {
 		const { RushModule } = await server.ssrLoadModule('/src/lib/rush/module.ts');
-		const { RUSH_INIT_SCRIPT } = await server.ssrLoadModule('/src/lib/shell/commands.ts');
+		const { normalizeCommandInput, RUSH_INIT_SCRIPT } = await server.ssrLoadModule(
+			'/src/lib/shell/commands.ts'
+		);
 		const { parseShellOutput } = await server.ssrLoadModule('/src/lib/shell/effects.ts');
 		const wasm = await readFile(new URL('../../../static/rush.wasm', import.meta.url));
 		const loaded = await RushModule.load(`data:application/wasm;base64,${wasm.toString('base64')}`);
@@ -108,6 +110,15 @@ test('Rush opens the blog reader while cat remains ordinary terminal output', as
 		assert.match(stripAnsi(tooMany.stderr), /too many arguments/);
 
 		assert.equal(shell.evaluate('cd').value.status, 0);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/\n');
+
+		// NBSP / Unicode spaces from keyboard layouts must normalize to ASCII space.
+		assert.equal(normalizeCommandInput('ls\u00a0'), 'ls ');
+		assert.equal(normalizeCommandInput('cd\u00a0blog\u202f'), 'cd blog ');
+		assert.equal(shell.evaluate(normalizeCommandInput('ls\u00a0')).value.status, 0);
+		assert.equal(shell.evaluate(normalizeCommandInput('cd\u00a0blog\u00a0')).value.status, 0);
+		assert.equal(shell.evaluate('pwd').value.stdout, '/blog\n');
+		assert.equal(shell.evaluate(normalizeCommandInput('cd\u00a0')).value.status, 0);
 		assert.equal(shell.evaluate('pwd').value.stdout, '/\n');
 		assert.equal(shell.evaluate('printf "%s" "$((answer + 5))"').value.stdout, '42');
 		assert.equal(shell.evaluate('missing_command').value.status, 127);

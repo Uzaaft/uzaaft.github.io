@@ -402,6 +402,17 @@ export const RUSH_INIT_SCRIPT = [
 ].join('\n');
 
 /**
+ * Normalize single-line terminal input before Rush parses it.
+ *
+ * Browsers and XKB/macOS layouts can emit non-breaking or typographic spaces
+ * (e.g. U+00A0 from Shift+Space / Option+Space) into `<textarea>`, which look
+ * identical to ASCII space in a monospace font but cause Rush to treat them as
+ * part of the command name (`ls\u00a0: not found`).
+ */
+export const normalizeCommandInput = (input: string): string =>
+	input.replace(/[\r\n]+/g, ' ').replace(/[^\S\t ]/g, ' ');
+
+/**
  * Tab completion over the builtin list.
  *
  * Returns the completed input when exactly one command matches, the list of
